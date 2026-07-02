@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Renewal Risk Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --bg: #f7f8fa;
+    --panel: #ffffff;
+    --border: #e5e7eb;
+    --border-strong: #d1d5db;
+    --text: #111827;
+    --muted: #6b7280;
+    --subtle: #f3f4f6;
+    --hover: #f9fafb;
+    --accent: #2563eb;
+    --high: #dc2626;
+    --med: #d97706;
+    --low: #059669;
+    --high-bg: #fef2f2;
+    --med-bg: #fffbeb;
+    --low-bg: #ecfdf5;
+    --grid: rgba(0,0,0,0.06);
+  }
+  html.dark {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --border: #21262d;
+    --border-strong: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --subtle: #1c2128;
+    --hover: #1c2128;
+    --accent: #58a6ff;
+    --high: #f85149;
+    --med: #d29922;
+    --low: #3fb950;
+    --high-bg: rgba(248,81,73,0.1);
+    --med-bg: rgba(210,153,34,0.1);
+    --low-bg: rgba(63,185,80,0.1);
+    --grid: rgba(255,255,255,0.06);
+  }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1360px; margin: 0 auto; padding: 24px; }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-bottom: 20px; margin-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  h1 { font-size: 18px; font-weight: 600; margin: 0; }
+  .subtitle { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .btn {
+    background: var(--panel); color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 6px 12px; font-size: 13px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px;
+    transition: background .1s, border-color .1s;
+  }
+  .btn:hover { background: var(--hover); border-color: var(--border-strong); }
+  .toolbar { display: flex; align-items: center; gap: 8px; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 16px; }
+  @media (max-width: 900px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 8px; padding: 16px;
+  }
+  .kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; font-weight: 500; }
+  .kpi-value { font-size: 24px; font-weight: 600; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .kpi-value.high { color: var(--high); }
+  .kpi-value.med { color: var(--med); }
+  .charts-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+  .charts-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 16px; }
+  @media (max-width: 900px) { .charts-3, .charts-2 { grid-template-columns: 1fr; } }
+  .card h3 { margin: 0 0 12px 0; font-size: 14px; font-weight: 600; }
+  .card-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+  .card-head h3 { margin: 0; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .chart-box { position: relative; height: 240px; }
+  .chart-box.tall { height: 280px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    text-align: left; font-weight: 500; color: var(--muted);
+    padding: 10px 12px; border-bottom: 1px solid var(--border);
+    text-transform: uppercase; font-size: 11px; letter-spacing: 0.03em;
+    background: var(--panel); position: sticky; top: 0;
+  }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tbody tr:hover { background: var(--hover); }
+  .right { text-align: right; font-variant-numeric: tabular-nums; }
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 4px;
+    font-size: 11px; font-weight: 500;
+  }
+  .badge.high { color: var(--high); background: var(--high-bg); }
+  .badge.med { color: var(--med); background: var(--med-bg); }
+  .badge.low { color: var(--low); background: var(--low-bg); }
+  .bar-track { height: 4px; background: var(--subtle); border-radius: 2px; overflow: hidden; width: 80px; }
+  .bar-fill { height: 100%; border-radius: 2px; }
+  input, select {
+    background: var(--panel); color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 6px 10px; font-size: 13px; font-family: inherit;
+    outline: none;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  input { width: 260px; }
+  .table-scroll { max-height: 640px; overflow: auto; }
+  .table-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+  .table-scroll::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 4px; }
+  details { margin-top: 8px; }
+  summary {
+    cursor: pointer; color: var(--muted); font-size: 12px;
+    padding: 4px 0; list-style: none; user-select: none;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: "▸ "; display: inline-block; transition: transform .15s; }
+  details[open] summary::before { transform: rotate(90deg); }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 10px 0; }
+  @media (max-width: 700px) { .detail-grid { grid-template-columns: 1fr; } }
+  .detail-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 4px; }
+  .flags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .flag {
+    font-size: 11px; padding: 2px 8px; border-radius: 4px;
+    background: var(--subtle); color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--low); display: inline-block; }
+  .filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Renewal Risk Dashboard</h1>
+      <div class="subtitle">Accounts entering the renewal window, ranked by composite risk score.</div>
+    </div>
+    <div class="toolbar">
+      <span class="muted"><span class="status-dot"></span> Generated 2026-07-02 17:33</span>
+      <button class="btn" id="theme-toggle" title="Toggle theme">
+        <span id="theme-icon">🌙</span><span id="theme-label">Dark</span>
+      </button>
+      <button class="btn" onclick="window.print()">Export</button>
+    </div>
+  </header>
+
+  <div class="kpi-grid">
+    <div class="card"><div class="kpi-label">Accounts</div><div class="kpi-value" id="kpi-accounts">–</div></div>
+    <div class="card"><div class="kpi-label">Total ARR</div><div class="kpi-value" id="kpi-arr">–</div></div>
+    <div class="card"><div class="kpi-label">ARR at Risk</div><div class="kpi-value high" id="kpi-arr-risk">–</div></div>
+    <div class="card"><div class="kpi-label">High Risk</div><div class="kpi-value high" id="kpi-high">–</div></div>
+    <div class="card"><div class="kpi-label">Medium Risk</div><div class="kpi-value med" id="kpi-med">–</div></div>
+  </div>
+
+  <div class="charts-3">
+    <div class="card">
+      <div class="card-head"><h3>Risk Tier Distribution</h3><span class="muted">accounts</span></div>
+      <div class="chart-box"><canvas id="chart-tier"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>ARR by Tier</h3><span class="muted">USD</span></div>
+      <div class="chart-box"><canvas id="chart-arr-tier"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>ARR by Renewal Window</h3><span class="muted">days out</span></div>
+      <div class="chart-box"><canvas id="chart-renewal"></canvas></div>
+    </div>
+  </div>
+
+  <div class="charts-2">
+    <div class="card">
+      <h3>ARR by Industry</h3>
+      <div class="chart-box tall"><canvas id="chart-industry"></canvas></div>
+    </div>
+    <div class="card">
+      <h3>Top Risk Signals</h3>
+      <div class="chart-box tall"><canvas id="chart-flags"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h3>At-Risk Accounts</h3>
+      <div class="filters">
+        <input id="search" placeholder="Search account, CSM, industry…" />
+        <select id="filter-tier">
+          <option value="">All tiers</option>
+          <option>High</option><option>Medium</option><option>Low</option>
+        </select>
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Account</th><th>Tier</th><th>Score</th>
+            <th class="right">ARR</th><th class="right">Renews in</th>
+            <th>CSM</th><th>Industry</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer>Renewal Risk Intelligence Engine · rendered from renewal_risk_report.csv</footer>
+</div>
+
+<script>
+const DATA = [{"account_id": "1002", "account_name": "NovaTech Industries", "arr": 29000.0, "plan_tier": "Starter", "industry": "Manufacturing", "csm_name": "Sarah Chen", "days_to_renewal": 34, "risk_score": 83.9, "risk_tier": "High", "flags_list": ["Declining usage trend", "Legacy SDK (v3.x) \u2014 deprecation exposure", "3 open P1 ticket(s)", "Competitor mentioned: Sanity, Strapi", "Senior stakeholder escalation", "High SDK deprecation exposure", "Detractor NPS score"], "explanation": "NovaTech\u2019s usage has collapsed, with API calls down over 90% and active users declining by 85%, indicating a severe adoption drop. The account faces three open P1 tickets and an average resolution time of over 54 hours, while the CTO has escalated the issue, highlighting critical support failures. Additionally, the legacy SDK v3.x is exposed to deprecation after the final security patch deadline of April\u202f30\u202f2026, creating a hard\u2011break risk, and the customer is a detractor with NPS concerns.", "recommended_action": "Initiate an urgent migration to the current SDK version and resolve the three open P1 tickets to mitigate the deprecation and support risks."}, {"account_id": "1004", "account_name": "Pinnacle Media Group", "arr": 203000.0, "plan_tier": "Scale", "industry": "Travel & Hospitality", "csm_name": "Raj Patel", "days_to_renewal": 25, "risk_score": 83.9, "risk_tier": "High", "flags_list": ["Declining usage trend", "Legacy SDK (v3.x) \u2014 deprecation exposure", "2 open P1 ticket(s)", "Competitor mentioned: Contentful", "Senior stakeholder escalation", "High SDK deprecation exposure", "Detractor NPS score"], "explanation": "The usage metrics have dropped by roughly 70% across API calls, active users, and workflows, while the legacy SDK (v3.x) will cease receiving security patches after April\u202f2026, creating a hard breakage risk. Combined with two open P1 tickets, a senior stakeholder escalation, a detractor NPS, and a competitor mention, these factors drive the high risk score.", "recommended_action": "Schedule an urgent migration meeting with the senior stakeholder to plan replacement of the deprecated SDK and resolve the P1 tickets before the deprecation deadline."}, {"account_id": "1006", "account_name": "Atlas Financial", "arr": 39000.0, "plan_tier": "Starter", "industry": "Government", "csm_name": "Emily Watson", "days_to_renewal": 49, "risk_score": 79.5, "risk_tier": "High", "flags_list": ["Declining usage trend", "Legacy SDK (v3.x) \u2014 deprecation exposure", "2 open P1 ticket(s)", "Compliance/security blocker on renewal", "Senior stakeholder escalation", "High SDK deprecation exposure"], "explanation": "The account shows a steep decline in API calls, active users, and workflow usage, combined with a legacy SDK that will lose security patches after April\u202f2026. Additionally, an open compliance/security blocker and two P1 tickets are raising the risk to a high tier.", "recommended_action": "Arrange a joint session with the compliance team and the product engineering lead to resolve the renewal blocker and create a migration plan to the supported SDK version before the deprecation deadline."}, {"account_id": "1007", "account_name": "Zenith Publishing", "arr": 1625000.0, "plan_tier": "Enterprise", "industry": "Travel & Hospitality", "csm_name": "James Okafor", "days_to_renewal": 20, "risk_score": 72.5, "risk_tier": "High", "flags_list": ["Declining usage trend", "Legacy SDK (v3.x) \u2014 deprecation exposure", "Explicit churn signal in CSM notes", "Competitor mentioned: Kontent.ai", "Senior stakeholder escalation", "High SDK deprecation exposure"], "explanation": "The account shows a steep decline in API calls and active users, indicating waning product adoption. Legacy SDK v3.x faces deprecation and security patch cutoff on 2026-04-30, creating hard breakage risk. A senior stakeholder has escalated concerns and the note indicates a demanded discount and competitor POC, signaling churn risk.", "recommended_action": "Schedule an urgent technical workshop with the senior stakeholder to evaluate migration from the deprecated SDK and address the discount request, thereby mitigating the imminent breakage risk."}, {"account_id": "1005", "account_name": "Vanguard Retail", "arr": 106000.0, "plan_tier": "Growth", "industry": "Financial Services", "csm_name": "James Okafor", "days_to_renewal": 48, "risk_score": 67.3, "risk_tier": "High", "flags_list": ["Declining usage trend", "Legacy SDK (v3.x) \u2014 deprecation exposure", "1 open P1 ticket(s)", "High SDK deprecation exposure", "Detractor NPS score"], "explanation": "The account shows a severe decline in API calls, active users, and workflow usage, an open P1 ticket, a detractor NPS score of 2, and support delay themes, indicating critical service disruption and low satisfaction. Additionally, the client runs a legacy SDK (v3.x) that will stop receiving security patches after the April 30 2026 sunset, creating a high breakage risk.", "recommended_action": "Prioritize migrating the client off the legacy SDK to a supported version and resolve the open P1 ticket to restore critical workflow functionality before the April 30 2026 deprecation deadline."}, {"account_id": "1001", "account_name": "BrightPath Solutions", "arr": 21000.0, "plan_tier": "Starter", "industry": "Travel & Hospitality", "csm_name": "Sarah Chen", "days_to_renewal": 80, "risk_score": 66.5, "risk_tier": "High", "flags_list": ["Declining usage trend", "Legacy SDK (v3.x) \u2014 deprecation exposure", "6 open P1 ticket(s)", "High SDK deprecation exposure"], "explanation": "The account shows a steep decline in API calls and active users, indicating waning product adoption. It relies on a deprecated SDK (v3.x) that will lose security patches after April\u202f2026, creating a hard\u2011breakage risk. Additionally, six high\u2011priority tickets remain open with long resolution times, and the customer\u2019s budget has been cut while they evaluate a CMS, heightening renewal risk.", "recommended_action": "Schedule a migration workshop to upgrade the integration to the current SDK and prioritize closing the open P1 tickets."}, {"account_id": "1000", "account_name": "Acme Corp", "arr": 17000.0, "plan_tier": "Starter", "industry": "Media & Publishing", "csm_name": "Carlos Mendez", "days_to_renewal": 40, "risk_score": 65.9, "risk_tier": "High", "flags_list": ["Declining usage trend", "Legacy SDK (v3.x) \u2014 deprecation exposure", "1 open P1 ticket(s)", "High SDK deprecation exposure", "Detractor NPS score"], "explanation": "Acme Corp shows a steep decline in API calls, active users and workflow usage, indicating deteriorating product adoption. The account relies on a legacy SDK (v3.x) that will lose security patches and be discontinued after April\u202f30\u202f2026, creating a hard breakage risk. Additionally, a P1 ticket remains open and the NPS score is in the detractor range, further eroding confidence.", "recommended_action": "Schedule a migration plan to upgrade from the legacy SDK v3.x to a supported version before the April\u202f30\u202f2026 deprecation deadline."}, {"account_id": "1003", "account_name": "Meridian Health", "arr": 193000.0, "plan_tier": "Growth", "industry": "Media & Publishing", "csm_name": "David Kim", "days_to_renewal": 58, "risk_score": 61.2, "risk_tier": "Medium", "flags_list": ["Declining usage trend", "Legacy SDK (v3.x) \u2014 deprecation exposure", "1 open P1 ticket(s)", "Senior stakeholder escalation", "High SDK deprecation exposure"], "explanation": "Meridian Health is experiencing sharp drops in API call volume, active users, and workflow usage, indicating a silent churn pattern. The account relies on a legacy SDK (v3.x) that will cease receiving security patches after April\u202f2026, creating a hard breakage risk. Additionally, a P1 ticket remains open and a senior executive has raised concerns about data export capabilities, further elevating risk.", "recommended_action": "Schedule an urgent migration workshop with the VP of Digital to transition off the deprecated SDK and resolve the P1 ticket before the renewal window."}, {"account_id": "1012", "account_name": "Quantum Commerce", "arr": 93000.0, "plan_tier": "Growth", "industry": "Travel & Hospitality", "csm_name": "Emily Watson", "days_to_renewal": 64, "risk_score": 53.7, "risk_tier": "Medium", "flags_list": ["Declining usage trend", "Competitor mentioned: builder.io", "Detractor NPS score"], "explanation": "The account shows a steep decline in API calls, active users, and workflow usage, indicating waning product adoption. It has multiple open support tickets with slow resolution times and a detractor NPS score of 6, highlighting dissatisfaction. Additionally, the customer has mentioned competitor builder.io, suggesting competitive pressure.", "recommended_action": "Arrange a renewal meeting this week to discuss pricing alignment with builder.io and prioritize resolving the open support tickets to improve the account\u2019s health."}, {"account_id": "1013", "account_name": "RedLeaf Healthcare", "arr": 135000.0, "plan_tier": "Growth", "industry": "Media & Publishing", "csm_name": "Sarah Chen", "days_to_renewal": 12, "risk_score": 53.2, "risk_tier": "Medium", "flags_list": ["Declining usage trend", "1 open P1 ticket(s)", "Explicit churn signal in CSM notes", "Compliance/security blocker on renewal"], "explanation": "RedLeaf Healthcare has a medium risk score driven by a steep decline in usage metrics, an open P1 support ticket, an explicit churn signal in notes, and a pending security questionnaire that blocks renewal. These factors create urgency as the renewal window closes in 12 days.", "recommended_action": "Prioritize completing the vendor security questionnaire and resolving the P1 ticket to remove the compliance blocker and improve support perception before the May 15 deadline."}, {"account_id": "1017", "account_name": "Pacific Rim Trading", "arr": 1724000.0, "plan_tier": "Enterprise", "industry": "SaaS / Technology", "csm_name": "Carlos Mendez", "days_to_renewal": 56, "risk_score": 43.6, "risk_tier": "Medium", "flags_list": ["Declining usage trend", "Senior stakeholder escalation", "Detractor NPS score"], "explanation": "The account shows a steep decline in workflow usage (-53.4%) and overall API calls (-19.2%), a senior stakeholder escalation, and a detractor NPS score, all contributing to a medium risk score with renewal in 56 days.", "recommended_action": "Schedule an executive business review with the senior stakeholder to address the escalation and usage decline, and reassign a dedicated CSM promptly to rebuild trust before the May renewal."}, {"account_id": "1015", "account_name": "Evergreen Media", "arr": 1330000.0, "plan_tier": "Enterprise", "industry": "Education", "csm_name": "Priya Sharma", "days_to_renewal": 87, "risk_score": 39.0, "risk_tier": "Low", "flags_list": ["Declining usage trend", "Senior stakeholder escalation"], "explanation": "Evergreen Media exhibits a sharp drop in API calls, active users, and workflow usage, which signals declining product adoption. A senior stakeholder escalation adds governance risk, and the recent parent company acquisition has introduced contract reviews and a new procurement team negotiating enterprise SLAs, further stressing renewal timing.", "recommended_action": "Arrange a joint renewal planning session with the senior stakeholder and the new procurement team to align on contract terms and address usage concerns."}, {"account_id": "1010", "account_name": "TerraFirma Manufacturing", "arr": 438000.0, "plan_tier": "Scale", "industry": "SaaS / Technology", "csm_name": "Priya Sharma", "days_to_renewal": 86, "risk_score": 38.6, "risk_tier": "Low", "flags_list": ["Declining usage trend", "Senior stakeholder escalation"], "explanation": "TerraFirma shows a steep decline in active users (-55.4%) and API calls (-30.5%), indicating falling product adoption, and a senior stakeholder has escalated concerns while the account has requested a dedicated success manager to resolve migration issues.", "recommended_action": "Assign a dedicated success manager promptly to address the migration blockers and improve usage metrics, which should reduce the risk of non\u2011renewal."}, {"account_id": "1016", "account_name": "Northstar Logistics", "arr": 115000.0, "plan_tier": "Growth", "industry": "Manufacturing", "csm_name": "Emily Watson", "days_to_renewal": 76, "risk_score": 30.6, "risk_tier": "Low", "flags_list": ["Declining usage trend"], "explanation": "Northstar Logistics shows a steep decline in usage across API calls and active users, with only two of fifteen seats actively using the product, indicating low adoption. Coupled with a low NPS score and a few open support tickets, these factors drive the risk score.", "recommended_action": "Arrange a focused adoption workshop to identify barriers and increase active seat utilization, thereby protecting ARR."}, {"account_id": "1008", "account_name": "Crescent Labs", "arr": 390000.0, "plan_tier": "Scale", "industry": "Media & Publishing", "csm_name": "James Okafor", "days_to_renewal": 78, "risk_score": 24.4, "risk_tier": "Low", "flags_list": ["Senior stakeholder escalation", "Detractor NPS score"], "explanation": "The risk score is driven mainly by a sharp decline in active user adoption (-16.6%) and a senior stakeholder escalation, indicating executive-level concerns. The detractor NPS flag and moderate SDK exposure further suggest potential dissatisfaction despite overall product satisfaction.", "recommended_action": "Schedule a value\u2011review meeting with the senior stakeholder to provide the requested ROI report and biotech case studies, addressing the usage decline and executive concerns."}, {"account_id": "1011", "account_name": "Skyline Travel", "arr": 310000.0, "plan_tier": "Scale", "industry": "Financial Services", "csm_name": "Priya Sharma", "days_to_renewal": 39, "risk_score": 24.0, "risk_tier": "Low", "flags_list": ["Senior stakeholder escalation"], "explanation": "Skyline Travel shows a sharp decline in active users (-16.1%) and a senior stakeholder escalation, indicating growing internal risk. The account is exposed to unpatched SDK locale bugs and missed version upgrades, while the NPS of 7 and product documentation theme reveal limited satisfaction. Together these usage, support, and technical issues drive the low risk score.", "recommended_action": "Arrange a joint technical and executive review to resolve the SDK locale issues and address the stakeholder concerns before the 39\u2011day renewal window."}, {"account_id": "1014", "account_name": "BluePeak Software", "arr": 1061000.0, "plan_tier": "Enterprise", "industry": "Media & Publishing", "csm_name": "Raj Patel", "days_to_renewal": 13, "risk_score": 21.8, "risk_tier": "Low", "flags_list": ["Senior stakeholder escalation"], "explanation": "API call volume has fallen 15.2% and active users 11.5%, indicating declining product adoption. The NPS is 10, with customers citing interface usability problems, and a senior stakeholder has escalated concerns. The account is also exposed to unpatched SDK bugs and missed baseline requirements.", "recommended_action": "Schedule a joint technical review with the senior stakeholder to address the UI issues and SDK exposure before the 13\u2011day renewal deadline."}, {"account_id": "1009", "account_name": "Orion Education", "arr": 126000.0, "plan_tier": "Growth", "industry": "Media & Publishing", "csm_name": "James Okafor", "days_to_renewal": 15, "risk_score": 19.2, "risk_tier": "Low", "flags_list": [], "explanation": "The account shows a notable decline in API call volume (-29%) and active users (-6.8%), indicating weakening product adoption despite a positive workflow trend. Additionally, the client is exposed to known SDK bugs due to missed updates, raising technical risk. Merger uncertainty with a WordPress\u2011using ed\u2011tech firm further threatens the champion\u2019s ability to drive decisions.", "recommended_action": "Schedule a technical workshop to apply the missed SDK updates and clarify the pending platform decision with the champion."}, {"account_id": "1019", "account_name": "Summit Analytics", "arr": 1751000.0, "plan_tier": "Enterprise", "industry": "Travel & Hospitality", "csm_name": "Anna Kowalski", "days_to_renewal": 13, "risk_score": 15.7, "risk_tier": "Low", "flags_list": ["Detractor NPS score"], "explanation": "The account has a detractor NPS score with low NPS (3) and developer experience concerns, indicating customer dissatisfaction. Active user count is trending negative while usage trends are flat, and the client is exposed to unpatched SDK bugs, creating technical risk. These factors are the primary drivers of the risk score despite the low overall tier.", "recommended_action": "Schedule a technical health review with the client's development team to remediate the SDK locale\u2011fallback and circular\u2011reference bugs and address the NPS detractor concerns."}, {"account_id": "1023", "account_name": "Mosaic Digital", "arr": 35000.0, "plan_tier": "Starter", "industry": "Manufacturing", "csm_name": "Carlos Mendez", "days_to_renewal": 86, "risk_score": 15.3, "risk_tier": "Low", "flags_list": [], "explanation": "The risk score is driven primarily by a 49% decline in active users, which outweighs the positive trends in API calls and workflow usage. Support is healthy with zero open tickets and a 10\u2011hour average resolution time, and the NPS score of 9 indicates strong satisfaction. No compliance blockers, competitor mentions, or imminent renewal deadline are present, but the usage downturn remains the key risk factor.", "recommended_action": "Schedule a targeted success review to investigate the sharp drop in active users and create a retention plan before the December renewal."}, {"account_id": "1028", "account_name": "Arctic Fox Games", "arr": 119000.0, "plan_tier": "Growth", "industry": "Government", "csm_name": "Anna Kowalski", "days_to_renewal": 72, "risk_score": 14.8, "risk_tier": "Low", "flags_list": ["Detractor NPS score"], "explanation": "The account shows steep declines in API calls, active users, and especially workflow usage, indicating reduced product adoption. Coupled with a detractor NPS score, these usage drops are the primary risk drivers despite the low overall risk tier.", "recommended_action": "Arrange a focused success session to diagnose the workflow usage decline and re\u2011engage the customer, aiming to improve NPS and usage trends."}, {"account_id": "1027", "account_name": "Cedar Hill Partners", "arr": 645000.0, "plan_tier": "Enterprise", "industry": "Healthcare", "csm_name": "Priya Sharma", "days_to_renewal": 73, "risk_score": 13.2, "risk_tier": "Low", "flags_list": ["Detractor NPS score"], "explanation": "The account shows a significant decline in active users (-7.1%) and a detractor NPS score of 5, indicating waning engagement and satisfaction, which are the primary risk drivers.", "recommended_action": "Arrange a proactive success plan review with the account team to investigate the usage drop and address the detractor feedback before renewal."}, {"account_id": "1026", "account_name": "Golden Gate Ventures", "arr": 65000.0, "plan_tier": "Growth", "industry": "Government", "csm_name": "James Okafor", "days_to_renewal": 35, "risk_score": 5.7, "risk_tier": "Low", "flags_list": [], "explanation": "The low risk score of 5.7 is primarily driven by the high NPS of 7 and the absence of open support tickets, resulting in modest component scores of 0.2 for NPS and 0.14 for support. Usage trends are stable, with a slight decline in API calls but growth in active users and workflow usage. These factors combine to keep the account in the low risk tier.", "recommended_action": "Maintain the current support responsiveness and NPS levels by conducting a brief health check before the 35\u2011day renewal window."}, {"account_id": "1020", "account_name": "Coral Bay Resorts", "arr": 1610000.0, "plan_tier": "Enterprise", "industry": "Manufacturing", "csm_name": "Sarah Chen", "days_to_renewal": 37, "risk_score": 4.5, "risk_tier": "Low", "flags_list": [], "explanation": "The account\u2019s API call volume is decreasing by 2.4% while active users and workflow usage are increasing, indicating reduced engagement with core functionality. Additionally, the SDK is exposed to known bugs because the customer missed the v4.2.3 locale\u2011fallback fix and the Visual Builder baseline, creating technical risk.", "recommended_action": "Arrange a technical session to review and apply the missing SDK updates, addressing the locale\u2011fallback and Visual Builder baseline gaps."}, {"account_id": "1025", "account_name": "Tidal Wave Sports", "arr": 456000.0, "plan_tier": "Scale", "industry": "Financial Services", "csm_name": "Raj Patel", "days_to_renewal": 7, "risk_score": 4.5, "risk_tier": "Low", "flags_list": [], "explanation": "The account\u2019s NPS is extremely low at 10, indicating significant customer dissatisfaction despite positive usage growth. Additionally, the SDK exposure flag shows missed bug\u2011fixes and a known circular\u2011reference issue, creating technical risk. With renewal only 7 days away, these factors combine to drive the low risk score.", "recommended_action": "Schedule a joint technical and satisfaction review with the account team within the next 48 hours to address the SDK bug exposure and discuss the low NPS."}, {"account_id": "1021", "account_name": "Falcon Aerospace", "arr": 378000.0, "plan_tier": "Scale", "industry": "Retail", "csm_name": "Anna Kowalski", "days_to_renewal": 19, "risk_score": 4.4, "risk_tier": "Low", "flags_list": [], "explanation": "The risk score is driven mainly by the modest NPS component (0.2) and a small support exposure (0.07), while usage trends are positive, there are no open tickets, and no compliance or competitor concerns.", "recommended_action": "Keep the renewal process on track and schedule a brief follow\u2011up before the renewal is finalized to confirm the NPS remains stable."}, {"account_id": "1029", "account_name": "Sapphire Networks", "arr": 132000.0, "plan_tier": "Growth", "industry": "SaaS / Technology", "csm_name": "David Kim", "days_to_renewal": 56, "risk_score": 4.3, "risk_tier": "Low", "flags_list": [], "explanation": "The risk score is driven primarily by the NPS component, which records a score of 8 and cites a \"CMS platform evaluation\" theme, and by the support component, which shows zero open tickets and a 15.5\u2011hour average resolution time. Usage trends are positive, but these modest NPS and support signals keep the overall risk in the low tier.", "recommended_action": "Schedule a brief follow\u2011up with the customer to address the CMS platform evaluation concerns and reinforce the growing usage metrics."}, {"account_id": "1018", "account_name": "Ironclad Security", "arr": 691000.0, "plan_tier": "Enterprise", "industry": "Financial Services", "csm_name": "Priya Sharma", "days_to_renewal": 11, "risk_score": 2.8, "risk_tier": "Low", "flags_list": [], "explanation": "The low risk score reflects strong usage growth, zero open support tickets, a perfect NPS of 10, and a note indicating positive sentiment and planned expansion. The only minor factor is a support average resolution time of 15.4 hours, which contributes a small weight to the score.", "recommended_action": "Arrange a renewal planning call in the next week to confirm the May seat expansion and Enterprise upgrade."}, {"account_id": "1022", "account_name": "Jade River Tech", "arr": 507000.0, "plan_tier": "Enterprise", "industry": "Manufacturing", "csm_name": "Priya Sharma", "days_to_renewal": 38, "risk_score": 0.0, "risk_tier": "Low", "flags_list": [], "explanation": "The account shows strong usage growth, zero open support tickets, a high NPS of 9, and no competitor, compliance, or renewal timing concerns, resulting in a low risk score. All component scores are neutral, indicating stable and healthy engagement.", "recommended_action": "Maintain current engagement and continue monitoring usage trends, as no immediate corrective steps are needed."}, {"account_id": "1024", "account_name": "Beacon Insurance", "arr": 285000.0, "plan_tier": "Scale", "industry": "Manufacturing", "csm_name": "Sarah Chen", "days_to_renewal": 74, "risk_score": 0.0, "risk_tier": "Low", "flags_list": [], "explanation": "Usage metrics are improving, with API calls up 9.5%, active users up 5.9%, and workflow usage up 14.3%. The NPS is 9 and there are no open support tickets. The note indicates a steady, regulated relationship with renewal set for Q4.", "recommended_action": "Continue current engagement and schedule a pre\u2011renewal check\u2011in to confirm satisfaction before the Q4 renewal."}];
+const STATS = {"totals": {"accounts": 30, "total_arr": 14629000.0, "arr_at_risk": 4185000.0, "high_count": 7, "medium_count": 4, "low_count": 19}, "tier_counts": {"High": 7, "Medium": 4, "Low": 19}, "arr_by_tier": {"High": 2040000.0, "Medium": 2145000.0, "Low": 10444000.0}, "industry_arr": {"Travel & Hospitality": 3693000.0, "Manufacturing": 2581000.0, "SaaS / Technology": 2294000.0, "Media & Publishing": 1922000.0, "Financial Services": 1563000.0, "Education": 1330000.0, "Healthcare": 645000.0, "Retail": 378000.0, "Government": 223000.0}, "industry_high": {"Manufacturing": 1, "Travel & Hospitality": 3, "Government": 1, "Financial Services": 1, "Media & Publishing": 1}, "csm_load": {"Priya Sharma": 6, "Sarah Chen": 5, "James Okafor": 5, "Raj Patel": 3, "Emily Watson": 3, "Carlos Mendez": 3, "Anna Kowalski": 3, "David Kim": 2}, "plan_counts": {"Starter": 5, "Scale": 7, "Enterprise": 9, "Growth": 9}, "flag_counts": {"Declining usage trend": 14, "Senior stakeholder escalation": 11, "Detractor NPS score": 10, "Legacy SDK (v3.x) \u2014 deprecation exposure": 8, "High SDK deprecation exposure": 8, "Competitor mentioned": 4, "1 open P1 ticket(s)": 4, "2 open P1 ticket(s)": 2, "Compliance/security blocker on renewal": 2, "Explicit churn signal in CSM notes": 2}, "renewal_buckets": {"0-30": 6426000.0, "31-60": 4732000.0, "61-90": 3471000.0, "90+": 0.0}};
+const money = n => "$" + (n>=1e6 ? (n/1e6).toFixed(2)+"M" : n>=1e3 ? (n/1e3).toFixed(1)+"k" : Math.round(n));
+const fullMoney = n => "$" + Math.round(n).toLocaleString();
+
+// Theme
+const root = document.documentElement;
+const saved = localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+function applyTheme(t){
+  root.classList.toggle('dark', t==='dark');
+  document.getElementById('theme-icon').textContent = t==='dark' ? '☀️' : '🌙';
+  document.getElementById('theme-label').textContent = t==='dark' ? 'Light' : 'Dark';
+  localStorage.setItem('theme', t);
+  updateChartTheme();
+}
+document.getElementById('theme-toggle').onclick = () => applyTheme(root.classList.contains('dark') ? 'light' : 'dark');
+
+// KPIs
+document.getElementById('kpi-accounts').textContent = STATS.totals.accounts;
+document.getElementById('kpi-arr').textContent = money(STATS.totals.total_arr);
+document.getElementById('kpi-arr-risk').textContent = money(STATS.totals.arr_at_risk);
+document.getElementById('kpi-high').textContent = STATS.totals.high_count;
+document.getElementById('kpi-med').textContent = STATS.totals.medium_count;
+
+const TIER_COLORS = { High:'#dc2626', Medium:'#d97706', Low:'#059669' };
+const charts = [];
+
+function themeVars(){
+  const s = getComputedStyle(root);
+  return {
+    text: s.getPropertyValue('--text').trim(),
+    muted: s.getPropertyValue('--muted').trim(),
+    grid: s.getPropertyValue('--grid').trim(),
+    panel: s.getPropertyValue('--panel').trim(),
+    accent: s.getPropertyValue('--accent').trim(),
+  };
+}
+function updateChartTheme(){
+  const t = themeVars();
+  Chart.defaults.color = t.muted;
+  Chart.defaults.borderColor = t.grid;
+  charts.forEach(c => {
+    if (c.config.type === 'doughnut') {
+      c.data.datasets[0].borderColor = t.panel;
+    }
+    if (c.options.scales) {
+      Object.values(c.options.scales).forEach(sc => {
+        if (sc.grid) sc.grid.color = t.grid;
+        if (sc.ticks) sc.ticks.color = t.muted;
+      });
+    }
+    c.update();
+  });
+}
+
+Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+Chart.defaults.font.size = 12;
+
+function mkChart(id, cfg){ const c = new Chart(document.getElementById(id), cfg); charts.push(c); return c; }
+
+mkChart('chart-tier', {
+  type: 'doughnut',
+  data: {
+    labels: Object.keys(STATS.tier_counts),
+    datasets: [{
+      data: Object.values(STATS.tier_counts),
+      backgroundColor: Object.keys(STATS.tier_counts).map(t=>TIER_COLORS[t]),
+      borderWidth: 2
+    }]
+  },
+  options: { plugins:{legend:{position:'bottom'}}, cutout:'62%', maintainAspectRatio:false }
+});
+
+const barOpts = () => ({
+  maintainAspectRatio:false,
+  plugins:{ legend:{display:false}, tooltip:{callbacks:{label:c=>fullMoney(c.parsed.y ?? c.parsed.x)}} },
+  scales:{ y:{ticks:{callback:money}, grid:{}}, x:{grid:{display:false}} }
+});
+
+mkChart('chart-arr-tier', {
+  type:'bar',
+  data:{ labels:Object.keys(STATS.arr_by_tier), datasets:[{
+    data:Object.values(STATS.arr_by_tier),
+    backgroundColor:Object.keys(STATS.arr_by_tier).map(t=>TIER_COLORS[t]),
+    borderRadius:4, barThickness:36
+  }] },
+  options: barOpts()
+});
+
+mkChart('chart-renewal', {
+  type:'bar',
+  data:{ labels:Object.keys(STATS.renewal_buckets), datasets:[{
+    data:Object.values(STATS.renewal_buckets),
+    backgroundColor:['#dc2626','#d97706','#2563eb','#059669'],
+    borderRadius:4, barThickness:36
+  }] },
+  options: barOpts()
+});
+
+mkChart('chart-industry', {
+  type:'bar',
+  data:{ labels:Object.keys(STATS.industry_arr), datasets:[{
+    data:Object.values(STATS.industry_arr),
+    backgroundColor:'#2563eb', borderRadius:3
+  }] },
+  options:{
+    indexAxis:'y', maintainAspectRatio:false,
+    plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=>fullMoney(c.parsed.x)}}},
+    scales:{ x:{ticks:{callback:money}, grid:{}}, y:{grid:{display:false}} }
+  }
+});
+
+mkChart('chart-flags', {
+  type:'bar',
+  data:{ labels:Object.keys(STATS.flag_counts), datasets:[{
+    data:Object.values(STATS.flag_counts),
+    backgroundColor:'#dc2626', borderRadius:3
+  }] },
+  options:{
+    indexAxis:'y', maintainAspectRatio:false,
+    plugins:{legend:{display:false}},
+    scales:{ x:{grid:{}, ticks:{precision:0}}, y:{grid:{display:false}} }
+  }
+});
+
+// Table
+const tbody = document.getElementById('rows');
+const searchEl = document.getElementById('search');
+const filterEl = document.getElementById('filter-tier');
+const tierRank = { High:0, Medium:1, Low:2 };
+const sorted = [...DATA].sort((a,b)=> (tierRank[a.risk_tier]-tierRank[b.risk_tier]) || (b.risk_score-a.risk_score));
+
+function badge(t){ const cls = t==='High'?'high':t==='Medium'?'med':'low'; return `<span class="badge ${cls}">${t}</span>`; }
+function render(){
+  const q = searchEl.value.toLowerCase().trim();
+  const tier = filterEl.value;
+  const filtered = sorted.filter(r => (!tier || r.risk_tier===tier) &&
+    (!q || (r.account_name+r.csm_name+r.industry).toLowerCase().includes(q)));
+  tbody.innerHTML = filtered.map((r,i)=> `
+    <tr>
+      <td>
+        <div style="font-weight:500">${r.account_name}</div>
+        <div class="muted" style="font-size:11px">${r.account_id} · ${r.plan_tier}</div>
+        <details>
+          <summary>Details</summary>
+          <div class="detail-grid">
+            <div><div class="detail-label">Why</div>${r.explanation || '—'}</div>
+            <div><div class="detail-label">Recommended Action</div>${r.recommended_action || '—'}</div>
+          </div>
+          <div class="flags">${(r.flags_list||[]).map(f=>`<span class="flag">${f}</span>`).join('')}</div>
+        </details>
+      </td>
+      <td>${badge(r.risk_tier)}</td>
+      <td>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="font-variant-numeric:tabular-nums;min-width:28px">${r.risk_score.toFixed(1)}</span>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100,r.risk_score)}%;background:${TIER_COLORS[r.risk_tier]}"></div></div>
+        </div>
+      </td>
+      <td class="right">${money(r.arr)}</td>
+      <td class="right">${r.days_to_renewal}d</td>
+      <td>${r.csm_name}</td>
+      <td class="muted">${r.industry}</td>
+    </tr>
+  `).join('');
+}
+searchEl.addEventListener('input', render);
+filterEl.addEventListener('change', render);
+render();
+applyTheme(saved);
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.env
+venv/
+data/.llm_cache/
+output/*.csv
+output/*.md
+!output/.gitkeep
+.pytest_cache/
+
+.venv
